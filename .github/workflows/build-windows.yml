@@ -1,0 +1,35 @@
+name: Compiler France Unlimited pour Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # Cette étiquette désigne une machine Windows personnelle ou
+    # distante déjà connectée au dépôt en tant que runner GitHub.
+    runs-on: [self-hosted, Windows, X64]
+
+    steps:
+      - name: Récupérer le projet
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Préparer le projet Unreal
+        shell: pwsh
+        working-directory: FranceUnlimited
+        run: |
+          ./Tools/Windows/Prepare-Windows.ps1
+
+      - name: Compiler et créer le jeu Windows
+        shell: pwsh
+        working-directory: FranceUnlimited
+        run: |
+          ./Tools/Windows/Package-Windows.ps1
+
+      - name: Mettre le jeu à disposition
+        uses: actions/upload-artifact@v4
+        with:
+          name: France-Unlimited-Windows
+          path: FranceUnlimited/Builds/Windows/
+          if-no-files-found: error
