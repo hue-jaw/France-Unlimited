@@ -1,0 +1,34 @@
+name: Diagnostic Mac pour iPhone
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/diagnostic-macos.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: macos-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Vérifier le Mac
+        shell: bash
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          xcode-select -p
+          df -h /
+
+          echo "Recherche d'Unreal Engine"
+          for engine in /Users/Shared/Epic\ Games/UE_* /Applications/Unreal\ Engine.app; do
+            if [ -e "$engine" ]; then
+              echo "Trouvé : $engine"
+            fi
+          done
+
+          echo "Ce test ne compile pas le jeu."
