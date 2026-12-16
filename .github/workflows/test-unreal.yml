@@ -1,0 +1,30 @@
+name: Test accès Unreal Engine
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-unreal:
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+
+    steps:
+      - name: Tester l'accès à Unreal Engine 5.7
+        uses: actions/checkout@v4
+        with:
+          repository: EpicGames/UnrealEngine
+          ref: 5.7
+          token: ${{ secrets.UNREAL_READ_TOKEN }}
+          path: UnrealEngine
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Vérifier les fichiers et l'espace disponible
+        shell: bash
+        run: |
+          echo "Unreal Engine est accessible."
+          test -f UnrealEngine/Setup.command
+          df -h /
