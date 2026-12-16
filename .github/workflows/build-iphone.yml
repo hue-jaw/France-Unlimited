@@ -115,7 +115,9 @@ jobs:
         working-directory: UnrealEngine
         run: |
           set -euo pipefail
+
           bash Setup.sh
+
           df -h /
 
       - name: Compiler Unreal Editor pour le Mac
@@ -166,10 +168,12 @@ jobs:
 
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
 
-          report = Path(
-              "FranceUnlimited/Saved/BootstrapReport.json"
+          report = (
+              Path(os.environ["GITHUB_WORKSPACE"])
+              / "FranceUnlimited/Saved/BootstrapReport.json"
           )
 
           if not report.exists():
