@@ -1,4 +1,4 @@
-name: Test accès Unreal Engine
+name: Test accès Unreal Engine 5.9
 
 on:
   workflow_dispatch:
@@ -9,15 +9,14 @@ permissions:
 jobs:
   test-unreal:
     runs-on: macos-15-intel
-    timeout-minutes: 10
+    timeout-minutes: 30
 
     steps:
-      - name: Tester l'accès à Unreal Engine 5.7
+      - name: Télécharger les sources Unreal Engine 5.9
         uses: actions/checkout@v4
         with:
-          repository: EpicGames/UnrealEngine
-          ref: 5.7
-          token: ${{ secrets.UNREAL_READ_TOKEN }}
+          repository: UnrealEngine/UnrealEngine
+          ref: "5.9"
           path: UnrealEngine
           fetch-depth: 1
           persist-credentials: false
@@ -25,6 +24,6 @@ jobs:
       - name: Vérifier les fichiers et l'espace disponible
         shell: bash
         run: |
-          echo "Unreal Engine est accessible."
+          echo "Sources Unreal Engine 5.9 téléchargées."
           test -f UnrealEngine/Setup.command
           df -h /
