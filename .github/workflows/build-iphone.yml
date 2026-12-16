@@ -1,0 +1,234 @@
+name: Essai compilation iPhone
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-15-intel
+    timeout-minutes: 360
+
+    steps:
+      - name: Télécharger Unreal Engine 5.9
+        uses: actions/checkout@v4
+        with:
+          repository: UnrealEngine/UnrealEngine
+          ref: "5.9"
+          path: UnrealEngine
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Télécharger et vérifier le projet
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          base="https://github.com/hue-jaw/France-Unlimited/releases/download/v0.7-sources"
+          mkdir -p archives
+
+          curl -fL --retry 3 \
+            "$base/France_Unlimited_Projet_Windows_v0_7.zip" \
+            -o archives/projet.zip
+
+          curl -fL --retry 3 \
+            "$base/France_Unlimited_Personnages_v0_7.zip" \
+            -o archives/personnages.zip
+
+          curl -fL --retry 3 \
+            "$base/France_Unlimited_Carte_IDF_v0_6.zip" \
+            -o archives/carte.zip
+
+          echo "b37d124c10513e4f042f35f5f9fc94ee050d94d76b55e7db1f9591b6e0f5a01b  archives/projet.zip" | shasum -a 256 -c
+          echo "4411475fe29f1a20b29fd73e4aedb760876f0f148af019983889efd3dc060c05  archives/personnages.zip" | shasum -a 256 -c
+          echo "13b350a3d002c61bbadb75ddcfc909485f6c56ffbef92c8a5c722414de2b1533  archives/carte.zip" | shasum -a 256 -c
+
+          unzip -oq archives/projet.zip
+          unzip -oq archives/personnages.zip
+          unzip -oq archives/carte.zip
+
+          test -f FranceUnlimited/FranceUnlimited.uproject
+          test -f FranceUnlimited/Data/World/IDF/world_manifest.json
+
+          df -h /
+
+      - name: Préparer les données pour le jeu
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          project="$GITHUB_WORKSPACE/FranceUnlimited"
+
+          mkdir -p "$project/Content/GeoData"
+          mkdir -p "$project/Content/Places"
+          mkdir -p "$project/Content/World/IDF"
+          mkdir -p "$project/Content/Fleet"
+          mkdir -p "$project/Content/Characters"
+          mkdir -p "$project/Content/Audio"
+
+          cp "$project/Data/Runtime/noisy_city.json" \
+             "$project/Content/GeoData/"
+          cp "$project/Data/Runtime/noisy_terrain.json" \
+             "$project/Content/GeoData/"
+          cp "$project/Data/Runtime/noisy_environment.json" \
+             "$project/Content/GeoData/"
+          cp "$project/Data/Runtime/noisy_pilot.json" \
+             "$project/Content/GeoData/"
+
+          cp "$project/Data/Places/workplaces_city.json" \
+             "$project/Content/Places/"
+          cp "$project/Data/Places/workplaces_pilot.json" \
+             "$project/Content/Places/"
+
+          cp "$project/Data/Fleet/fleet_catalogue.json" \
+             "$project/Content/Fleet/"
+          cp "$project/Data/Characters/character_catalogue.json" \
+             "$project/Content/Characters/"
+          cp "$project/Data/Audio/audio_catalogue.json" \
+             "$project/Content/Audio/"
+
+          cp -R "$project/Data/World/IDF/." \
+                "$project/Content/World/IDF/"
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("FranceUnlimited/FranceUnlimited.uproject")
+          data = json.loads(path.read_text(encoding="utf-8"))
+
+          data["EngineAssociation"] = "5.9"
+          data["TargetPlatforms"] = ["IOS"]
+
+          path.write_text(
+              json.dumps(data, ensure_ascii=False, indent=2),
+              encoding="utf-8"
+          )
+          PY
+
+          df -h /
+
+      - name: Installer les dépendances Unreal
+        shell: bash
+        working-directory: UnrealEngine
+        run: |
+          set -euo pipefail
+          bash Setup.sh
+          df -h /
+
+      - name: Compiler Unreal Editor pour le Mac
+        shell: bash
+        working-directory: UnrealEngine
+        run: |
+          set -euo pipefail
+
+          bash Engine/Build/BatchFiles/Mac/Build.sh \
+            UnrealEditor Mac Development \
+            -buildubt -buildscw
+
+          df -h /
+
+      - name: Compiler le module du projet pour l'éditeur
+        shell: bash
+        working-directory: UnrealEngine
+        run: |
+          set -euo pipefail
+
+          project="$GITHUB_WORKSPACE/FranceUnlimited/FranceUnlimited.uproject"
+
+          bash Engine/Build/BatchFiles/Mac/Build.sh \
+            FranceUnlimitedEditor Mac Development \
+            -Project="$project" \
+            -WaitMutex
+
+      - name: Importer les modèles et créer la carte
+        shell: bash
+        working-directory: UnrealEngine
+        run: |
+          set -euo pipefail
+
+          project="$GITHUB_WORKSPACE/FranceUnlimited/FranceUnlimited.uproject"
+          script="$GITHUB_WORKSPACE/FranceUnlimited/Content/Python/bootstrap_project.py"
+          editor="$GITHUB_WORKSPACE/UnrealEngine/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+
+          test -x "$editor"
+
+          "$editor" "$project" \
+            -run=pythonscript \
+            -script="$script" \
+            -FUAssetBootstrap \
+            -unattended \
+            -nosplash \
+            -NullRHI \
+            -UTF8Output
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = Path(
+              "FranceUnlimited/Saved/BootstrapReport.json"
+          )
+
+          if not report.exists():
+              raise SystemExit(
+                  "Rapport d'import absent. "
+                  "Consulter le journal Unreal."
+              )
+
+          data = json.loads(report.read_text(encoding="utf-8"))
+
+          if not data.get("success"):
+              raise SystemExit(
+                  "Import incomplet. Consulter BootstrapReport.json."
+              )
+
+          print("Import des ressources terminé.")
+          PY
+
+      - name: Tenter la compilation iOS
+        shell: bash
+        working-directory: UnrealEngine
+        run: |
+          set -euo pipefail
+
+          project="$GITHUB_WORKSPACE/FranceUnlimited/FranceUnlimited.uproject"
+
+          bash Engine/Build/BatchFiles/RunUAT.sh \
+            BuildCookRun \
+            -project="$project" \
+            -platform=IOS \
+            -clientconfig=Development \
+            -build \
+            -cook \
+            -stage \
+            -pak \
+            -archive \
+            -archivedirectory="$GITHUB_WORKSPACE/Build-iOS" \
+            -unattended \
+            -utf8output \
+            -nocodesign
+
+          echo "Recherche du fichier IPA"
+          find "$GITHUB_WORKSPACE/Build-iOS" -name "*.ipa" -print
+
+      - name: Conserver le résultat iPhone s'il existe
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: France-Unlimited-iPhone-essai
+          path: Build-iOS/
+          if-no-files-found: warn
+
+      - name: Conserver les rapports en cas de problème
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: France-Unlimited-rapports
+          path: |
+            FranceUnlimited/Saved/Logs/
+            FranceUnlimited/Saved/BootstrapReport.json
+            ~/Library/Logs/Unreal Engine/LocalBuildLogs/
+          if-no-files-found: warn
