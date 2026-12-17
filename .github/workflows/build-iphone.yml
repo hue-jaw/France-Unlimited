@@ -130,9 +130,9 @@ jobs:
 
           echo "Espace avant compilation"
           df -h /
-
+          set +u
           source Engine/Build/BatchFiles/Mac/SetupEnvironment.sh -dotnet Engine/Build/BatchFiles/Mac
-
+          set -u
           dotnet build \
             Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.csproj \
             -c Development \
