@@ -144,10 +144,11 @@ jobs:
             exit "$result"
           fi
 
-          df -h /     - name: Compiler le module du projet pour l'éditeur
-        shell: bash
-        working-directory: UnrealEngine
-        run: |
+          df -h /
+          - name: Compiler le module du projet pour l'éditeur
+          shell: bash
+          working-directory: UnrealEngine
+          run: |
           set -euo pipefail
 
           project="$GITHUB_WORKSPACE/FranceUnlimited/FranceUnlimited.uproject"
