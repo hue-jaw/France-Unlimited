@@ -120,35 +120,22 @@ jobs:
 
           df -h /
 
-
       - name: Compiler Unreal Editor pour le Mac
         shell: bash
         working-directory: UnrealEngine
         run: |
           set -euo pipefail
 
-          echo "Espace avant compilation"
-          df -h /
-
-          if bash Engine/Build/BatchFiles/Mac/Build.sh \
+          bash Engine/Build/BatchFiles/Mac/Build.sh \
             UnrealEditor Mac Development \
-            -buildubt -buildscw; then
-            echo "Compilation de l'éditeur terminée."
-          else
-            result=$?
-            echo "La compilation a échoué avec le code $result."
-            echo "Recherche de UnrealBuildTool.dll dans le moteur :"
-            find Engine -name UnrealBuildTool.dll -print
-            echo "Espace restant :"
-            df -h /
-            exit "$result"
-          fi
+            -buildubt -buildscw
 
           df -h /
-          - name: Compiler le module du projet pour l'éditeur
-          shell: bash
-          working-directory: UnrealEngine
-          run: |
+
+      - name: Compiler le module du projet pour l'éditeur
+        shell: bash
+        working-directory: UnrealEngine
+        run: |
           set -euo pipefail
 
           project="$GITHUB_WORKSPACE/FranceUnlimited/FranceUnlimited.uproject"
@@ -158,17 +145,18 @@ jobs:
             -Project="$project" \
             -WaitMutex
 
-      - name: Importer les modèles et créer la carte
+      - name: Compiler le module du projet pour l'éditeur
         shell: bash
         working-directory: UnrealEngine
         run: |
           set -euo pipefail
 
           project="$GITHUB_WORKSPACE/FranceUnlimited/FranceUnlimited.uproject"
-          script="$GITHUB_WORKSPACE/FranceUnlimited/Content/Python/bootstrap_project.py"
-          editor="$GITHUB_WORKSPACE/UnrealEngine/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 
-          test -x "$editor"
+          bash Engine/Build/BatchFiles/Mac/Build.sh \
+            FranceUnlimitedEditor Mac Development \
+            -Project="$project" \
+            -WaitMutex
 
           "$editor" "$project" \
             -run=pythonscript \
