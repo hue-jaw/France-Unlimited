@@ -115,7 +115,9 @@ jobs:
         working-directory: UnrealEngine
         run: |
           set -euo pipefail
+
           mkdir -p "$HOME/Library/Services"
+
           bash Setup.sh --force --no-cache --exclude=Android --exclude=Linux --exclude=LinuxArm64 --exclude=Win32 --exclude=Win64 --exclude=TVOS
 
           df -h /
@@ -129,9 +131,16 @@ jobs:
           echo "Espace avant compilation"
           df -h /
 
+          source Engine/Build/BatchFiles/Mac/SetupEnvironment.sh -dotnet Engine/Build/BatchFiles/Mac
+
+          dotnet build \
+            Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.csproj \
+            -c Development \
+            -o Engine/Binaries/DotNET/UnrealBuildTool
+
           if bash Engine/Build/BatchFiles/Mac/Build.sh \
             UnrealEditor Mac Development \
-            -buildubt -buildscw; then
+            -buildscw; then
             echo "Compilation de l'éditeur terminée."
           else
             result=$?
