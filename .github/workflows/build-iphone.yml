@@ -120,19 +120,31 @@ jobs:
 
           df -h /
 
+
       - name: Compiler Unreal Editor pour le Mac
         shell: bash
         working-directory: UnrealEngine
         run: |
           set -euo pipefail
 
-          bash Engine/Build/BatchFiles/Mac/Build.sh \
-            UnrealEditor Mac Development \
-            -buildubt -buildscw
-
+          echo "Espace avant compilation"
           df -h /
 
-      - name: Compiler le module du projet pour l'éditeur
+          if bash Engine/Build/BatchFiles/Mac/Build.sh \
+            UnrealEditor Mac Development \
+            -buildubt -buildscw; then
+            echo "Compilation de l'éditeur terminée."
+          else
+            result=$?
+            echo "La compilation a échoué avec le code $result."
+            echo "Recherche de UnrealBuildTool.dll dans le moteur :"
+            find Engine -name UnrealBuildTool.dll -print
+            echo "Espace restant :"
+            df -h /
+            exit "$result"
+          fi
+
+          df -h /     - name: Compiler le module du projet pour l'éditeur
         shell: bash
         working-directory: UnrealEngine
         run: |
